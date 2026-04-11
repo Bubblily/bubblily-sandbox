@@ -1,6 +1,7 @@
 // ===== Bubblily Service Worker =====
 const CACHE_NAME = 'bubblily-v3';
 
+// Fichiers à mettre en cache pour le mode hors-ligne
 const ASSETS_TO_CACHE = [
   './index.html',
   './manifest.json',
@@ -8,6 +9,7 @@ const ASSETS_TO_CACHE = [
   './icon-512.png'
 ];
 
+// Installation : mise en cache des ressources statiques
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(cache => {
@@ -17,6 +19,7 @@ self.addEventListener('install', event => {
   self.skipWaiting();
 });
 
+// Activation : nettoyage des anciens caches
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys().then(keys =>
@@ -28,7 +31,9 @@ self.addEventListener('activate', event => {
   self.clients.claim();
 });
 
+// Fetch : réseau en priorité, cache en fallback
 self.addEventListener('fetch', event => {
+  // Ne pas intercepter les requêtes Firebase (temps réel)
   if (event.request.url.includes('firebaseio.com') ||
       event.request.url.includes('googleapis.com') ||
       event.request.url.includes('firebase') ||
@@ -38,6 +43,7 @@ self.addEventListener('fetch', event => {
   event.respondWith(
     fetch(event.request)
       .then(response => {
+        // Mettre en cache les nouvelles ressources statiques
         if (response.ok && event.request.method === 'GET') {
           const clone = response.clone();
           caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));

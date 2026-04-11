@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>🧋 Générateur de Menu — Bubblily</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #F8F7F2; --surface: #FFFFFF; --surface2: #F1EFE8;
+      --border: rgba(0,0,0,0.09); --text: #2C2C2A; --text2: #5F5E5A; --text3: #888780;
+      --accent: #1D9E75; --accent-light: #E1F5EE;
+      --radius: 12px; --radius-sm: 8px;
+    }
+    body { font-family: -apple-system, 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    /* ── LOGIN ── */
+    #login-screen { display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+    .login-card { background: white; border-radius: 20px; padding: 36px 32px; width: 340px; box-shadow: 0 8px 40px rgba(0,0,0,0.12); }
+    .login-logo { font-size: 52px; text-align: center; margin-bottom: 8px; }
+    .login-title { font-size: 22px; font-weight: 800; text-align: center; letter-spacing: -0.5px; }
+    .login-sub { font-size: 13px; color: var(--text3); text-align: center; margin-bottom: 28px; margin-top: 4px; }
+    .login-error { background: #FCEBEB; color: #E24B4A; font-size: 12px; padding: 8px 12px; border-radius: var(--radius-sm); margin-bottom: 14px; display: none; }
+    .input { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14px; font-family: inherit; color: var(--text); background: var(--bg); outline: none; transition: border-color .15s; }
+    .input:focus { border-color: var(--accent); background: white; }
+    .lbl { font-size: 12px; color: var(--text2); margin-bottom: 5px; margin-top: 12px; font-weight: 500; }
+
+    /* ── APP ── */
+    #app { display: none; flex-direction: column; min-height: 100vh; }
+    .app-header { background: white; border-bottom: 1px solid var(--border); padding: 10px 20px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 20; box-shadow: 0 1px 8px rgba(0,0,0,0.05); }
+    .app-header-left { display: flex; align-items: center; gap: 10px; }
+    .header-logo { font-size: 26px; }
+    .header-title { font-size: 16px; font-weight: 700; letter-spacing: -0.3px; }
+    .header-sub { font-size: 11px; color: var(--text3); margin-top: 1px; }
+    .app-body { display: flex; flex: 1; height: calc(100vh - 54px); }
+
+    /* ── LEFT PANEL ── */
+    .panel-left { width: 360px; min-width: 320px; background: white; border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+    .panel-scroll { flex: 1; overflow-y: auto; padding-bottom: 20px; }
+    .panel-section { padding: 14px 16px; border-bottom: 1px solid var(--border); }
+    .panel-title { font-size: 11px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: .6px; margin-bottom: 10px; }
+
+    /* Toggle */
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+    .toggle-label { font-size: 13px; }
+    .toggle { position: relative; width: 38px; height: 21px; display: inline-block; }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .slider { position: absolute; inset: 0; background: #D9D8D3; border-radius: 21px; cursor: pointer; transition: .2s; }
+    .slider:before { content: ''; position: absolute; height: 15px; width: 15px; left: 3px; bottom: 3px; background: white; border-radius: 50%; transition: .2s; box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
+    .toggle input:checked + .slider { background: var(--accent); }
+    .toggle input:checked + .slider:before { transform: translateX(17px); }
+
+    /* Cat chips */
+    .cat-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+    .cat-chip { padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 500; cursor: pointer; border: 1px solid var(--border); background: var(--surface2); color: var(--text2); transition: .15s; }
+    .cat-chip:hover { border-color: var(--accent); color: var(--accent); }
+    .cat-chip.active { background: var(--accent); color: white; border-color: var(--accent); }
+
+    /* Recipe list */
+    .recipe-item { border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 6px; overflow: hidden; transition: border-color .15s; }
+    .recipe-item.selected { border-color: var(--accent); }
+    .recipe-item-header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; cursor: pointer; }
+    .recipe-item-header:hover { background: var(--surface2); }
+    .recipe-check { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0; }
+    .recipe-name { font-size: 13px; font-weight: 600; flex: 1; }
+    .recipe-cat { font-size: 10px; color: var(--text3); margin-top: 1px; }
+    .recipe-price { font-size: 12px; color: var(--accent); font-weight: 700; white-space: nowrap; background: var(--accent-light); padding: 2px 7px; border-radius: 20px; }
+    .recipe-expand { font-size: 12px; color: var(--text3); padding: 0 4px; }
+    .recipe-fields { padding: 0 12px 12px; display: none; background: var(--surface2); border-top: 1px solid var(--border); }
+    .recipe-item.selected .recipe-fields { display: block; }
+    .field-lbl { font-size: 10px; color: var(--text3); font-weight: 600; text-transform: uppercase; letter-spacing: .4px; margin-top: 10px; margin-bottom: 4px; }
+    .field-ta { width: 100%; border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font-size: 12px; resize: vertical; font-family: inherit; background: white; color: var(--text); outline: none; line-height: 1.5; transition: border-color .15s; }
+    .field-ta:focus { border-color: var(--accent); }
+    .field-ta[dir="rtl"] { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; }
+    .regen-btn { font-size: 10px; color: var(--accent); cursor: pointer; background: none; border: none; padding: 0; margin-left: 6px; font-weight: 600; }
+    .regen-btn:hover { text-decoration: underline; }
+
+    /* Sel actions */
+    .sel-actions { display: flex; gap: 6px; margin-bottom: 10px; }
+
+    /* RIGHT PANEL */
+    .panel-right { flex: 1; overflow-y: auto; padding: 24px; background: var(--bg); display: flex; flex-direction: column; }
+    .preview-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    .preview-title { font-size: 15px; font-weight: 700; }
+    .preview-count { font-size: 12px; color: var(--text3); background: var(--surface2); padding: 3px 10px; border-radius: 20px; }
+
+    /* PDF Preview */
+    #menu-preview { background: white; width: 210mm; min-height: 297mm; margin: 0 auto; padding: 18mm 20mm; box-shadow: 0 4px 32px rgba(0,0,0,0.14); border-radius: 6px; }
+
+    /* Empty */
+    .empty-state { text-align: center; padding: 80px 20px; color: var(--text3); }
+    .empty-icon { font-size: 52px; margin-bottom: 14px; }
+    .empty-text { font-size: 14px; }
+
+    /* Buttons */
+    .btn { padding: 9px 18px; border-radius: var(--radius-sm); border: none; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-family: inherit; transition: opacity .15s; }
+    .btn:active { opacity: .75; }
+    .btn:disabled { opacity: .4; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: white; }
+    .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+    .btn-sm { padding: 5px 11px; font-size: 11px; }
+    .btn-full { width: 100%; justify-content: center; padding: 12px 18px; font-size: 14px; }
+    .generate-bar { padding: 12px 16px; border-top: 1px solid var(--border); background: white; }
+
+    /* Loading */
+    .loading-state { text-align: center; padding: 30px; color: var(--text3); font-size: 13px; }
+    .spinner { display: inline-block; width: 18px; height: 18px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; margin-right: 6px; vertical-align: middle; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Theme buttons */
+    .theme-options { display: flex; gap: 8px; flex-wrap: wrap; }
+    .theme-btn { width: 28px; height: 28px; border-radius: 50%; border: 2.5px solid transparent; cursor: pointer; transition: transform .15s; }
+    .theme-btn:hover { transform: scale(1.15); }
+    .theme-btn.active { border-color: #2C2C2A; }
+
+    /* Read-only notice */
+    .readonly-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--accent); background: var(--accent-light); padding: 3px 9px; border-radius: 20px; font-weight: 600; }
+
+    @media (max-width: 900px) {
+      .app-body { flex-direction: column; }
+      .panel-left { width: 100%; height: auto; max-height: 55vh; }
+      #menu-preview { width: 100%; min-height: auto; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ════ LOGIN ════ -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="login-logo">🧋</div>
+    <div class="login-title">Bubblily Menu</div>
+    <div class="login-sub">Générateur de menu PDF interactif</div>
+    <div class="login-error" id="login-error"></div>
+    <div class="lbl">Email</div>
+    <input class="input" type="email" id="login-email" placeholder="votre@email.com" autocomplete="email">
+    <div class="lbl">Mot de passe</div>
+    <input class="input" type="password" id="login-pwd" placeholder="••••••••" autocomplete="current-password" style="margin-bottom:18px;">
+    <button class="btn btn-primary btn-full" id="login-btn">Se connecter</button>
+  </div>
+</div>
+
+<!-- ════ APP ════ -->
+<div id="app">
+  <div class="app-header">
+    <div class="app-header-left">
+      <span class="header-logo">🧋</span>
+      <div>
+        <div class="header-title">Générateur de Menu — Bubblily</div>
+        <div class="header-sub" id="header-sub">Connexion en cours…</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <span class="readonly-badge">🔒 Lecture seule — données protégées</span>
+      <button class="btn btn-secondary btn-sm" id="btn-logout">Déconnexion</button>
+      <button class="btn btn-primary" id="btn-generate-top" disabled>📄 Générer le PDF</button>
+    </div>
+  </div>
+
+  <div class="app-body">
+
+    <!-- ── LEFT PANEL ── -->
+    <div class="panel-left">
+      <div class="panel-scroll">
+
+        <!-- Options -->
+        <div class="panel-section">
+          <div class="panel-title">Options d'affichage</div>
+          <div class="toggle-row">
+            <span class="toggle-label">💰 Prix de vente</span>
+            <label class="toggle"><input type="checkbox" id="opt-prix" checked><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <span class="toggle-label">🖼 Photos</span>
+            <label class="toggle"><input type="checkbox" id="opt-photos" checked><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <span class="toggle-label">📝 Description générée</span>
+            <label class="toggle"><input type="checkbox" id="opt-desc" checked><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <span class="toggle-label">🇸🇦 Nom en arabe</span>
+            <label class="toggle"><input type="checkbox" id="opt-arabic" checked><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <span class="toggle-label">📂 Sections par catégorie</span>
+            <label class="toggle"><input type="checkbox" id="opt-cats" checked><span class="slider"></span></label>
+          </div>
+        </div>
+
+        <!-- En-tête -->
+        <div class="panel-section">
+          <div class="panel-title">En-tête du menu</div>
+          <div class="lbl">Titre principal</div>
+          <input class="input" id="menu-title" value="Notre Carte" style="margin-bottom:8px;">
+          <div class="lbl">Sous-titre / Accroche</div>
+          <input class="input" id="menu-tagline" value="Bubble Tea artisanal, fait avec amour ✨">
+          <div class="lbl" style="margin-top:10px;">Couleur principale</div>
+          <div class="theme-options" id="theme-options">
+            <button class="theme-btn active" style="background:#1D9E75;" data-color="#1D9E75" data-light="#E1F5EE" title="Vert Bubblily"></button>
+            <button class="theme-btn" style="background:#E07B39;" data-color="#E07B39" data-light="#FEF0E6" title="Orange"></button>
+            <button class="theme-btn" style="background:#534AB7;" data-color="#534AB7" data-light="#EEEDFE" title="Violet"></button>
+            <button class="theme-btn" style="background:#185FA5;" data-color="#185FA5" data-light="#E6F1FB" title="Bleu"></button>
+            <button class="theme-btn" style="background:#C0392B;" data-color="#C0392B" data-light="#FDECEA" title="Rouge"></button>
+            <button class="theme-btn" style="background:#2C2C2A;" data-color="#2C2C2A" data-light="#F1EFE8" title="Noir"></button>
+          </div>
+        </div>
+
+        <!-- Sélection -->
+        <div class="panel-section">
+          <div class="panel-title">Sélection des recettes</div>
+          <input class="input" id="search-input" placeholder="🔍 Rechercher une recette…" style="margin-bottom:8px;">
+          <div class="cat-chips" id="cat-chips"></div>
+          <div class="sel-actions">
+            <button class="btn btn-secondary btn-sm" id="btn-select-all">✓ Tout</button>
+            <button class="btn btn-secondary btn-sm" id="btn-select-none">✗ Aucun</button>
+            <button class="btn btn-secondary btn-sm" id="btn-select-cat">📂 Cat. filtrée</button>
+          </div>
+          <div id="recipes-list">
+            <div class="loading-state"><span class="spinner"></span>Chargement…</div>
+          </div>
+        </div>
+
+      </div><!-- end panel-scroll -->
+
+      <div class="generate-bar">
+        <button class="btn btn-primary btn-full" id="btn-generate" disabled>📄 Générer le menu PDF</button>
+      </div>
+    </div><!-- end panel-left -->
+
+    <!-- ── RIGHT PANEL ── -->
+    <div class="panel-right">
+      <div class="preview-bar">
+        <div class="preview-title">Prévisualisation du menu</div>
+        <span class="preview-count" id="sel-count">0 recette(s)</span>
+      </div>
+      <div id="menu-preview">
+        <div class="empty-state">
+          <div class="empty-icon">📋</div>
+          <div class="empty-text">Connectez-vous pour charger vos recettes</div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- end app-body -->
+</div><!-- end app -->
+
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import {
+  initializeAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged,
+  indexedDBLocalPersistence, browserSessionPersistence, browserLocalPersistence
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getDatabase, ref, get } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+// ── Firebase (lecture seule — aucune écriture dans ce fichier) ──
+const firebaseConfig = {
+  apiKey:            "AIzaSyDFBxfAUt8T2eNobTjWri-e7ky1SlQOKQo",
+  authDomain:        "bubblily-gestion.firebaseapp.com",
+  databaseURL:       "https://bubblily-gestion-default-rtdb.firebaseio.com",
+  projectId:         "bubblily-gestion",
+  storageBucket:     "bubblily-gestion.firebasestorage.app",
+  messagingSenderId: "1048968399048",
+  appId:             "1:1048968399048:web:0d32b27626b600113d3dfd"
+};
+const fbApp = initializeApp(firebaseConfig);
+const auth  = initializeAuth(fbApp, {
+  persistence: [indexedDBLocalPersistence, browserSessionPersistence, browserLocalPersistence]
+});
+const db = getDatabase(fbApp);
+
+// ── État ──
+let allRecettes    = [];
+let selectedIds    = new Set();
+let recetteData    = {};
+let currentCat     = 'all';
+let themeColor     = '#1D9E75';
+let themeLightColor = '#E1F5EE';
+let previewTimer   = null;
+
+// ══════════════════════════════════════════
+// ÉCOUTEURS D'ÉVÉNEMENTS (statiques)
+// ══════════════════════════════════════════
+function setupListeners() {
+  // Login
+  document.getElementById('login-btn').addEventListener('click', doLogin);
+  document.getElementById('login-pwd').addEventListener('keydown', e => {
+    if (e.key === 'Enter') doLogin();
+  });
+
+  // App header
+  document.getElementById('btn-logout').addEventListener('click', doLogout);
+  document.getElementById('btn-generate-top').addEventListener('click', generatePDF);
+
+  // Toggles options
+  ['opt-prix','opt-photos','opt-desc','opt-arabic','opt-cats'].forEach(id => {
+    document.getElementById(id).addEventListener('change', renderPreview);
+  });
+
+  // En-tête du menu
+  document.getElementById('menu-title').addEventListener('input', renderPreview);
+  document.getElementById('menu-tagline').addEventListener('input', renderPreview);
+
+  // Thème couleur
+  document.querySelectorAll('.theme-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      themeColor     = btn.dataset.color;
+      themeLightColor = btn.dataset.light;
+      document.querySelectorAll('.theme-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderPreview();
+    });
+  });
+
+  // Recherche & sélection
+  document.getElementById('search-input').addEventListener('input', () => renderRecipeList());
+  document.getElementById('btn-select-all').addEventListener('click',  selectAll);
+  document.getElementById('btn-select-none').addEventListener('click', selectNone);
+  document.getElementById('btn-select-cat').addEventListener('click',  selectByCat);
+
+  // Générer PDF (bouton bas)
+  document.getElementById('btn-generate').addEventListener('click', generatePDF);
+}
+
+// Appeler dès que le DOM est prêt
+setupListeners();
+
+// ══════════════════════════════════════════
+// AUTH
+// ══════════════════════════════════════════
+async function doLogin() {
+  const email = document.getElementById('login-email').value.trim();
+  const pwd   = document.getElementById('login-pwd').value;
+  const errEl = document.getElementById('login-error');
+  const btn   = document.getElementById('login-btn');
+  errEl.style.display = 'none';
+  btn.disabled = true;
+  btn.textContent = 'Connexion…';
+  try {
+    await signInWithEmailAndPassword(auth, email, pwd);
+  } catch(e) {
+    errEl.textContent = 'Email ou mot de passe incorrect.';
+    errEl.style.display = 'block';
+    btn.disabled = false;
+    btn.textContent = 'Se connecter';
+  }
+}
+
+async function doLogout() {
+  await signOut(auth);
+}
+
+onAuthStateChanged(auth, async user => {
+  if (user) {
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('app').style.display = 'flex';
+    await loadRecettes();
+  } else {
+    document.getElementById('login-screen').style.display = 'flex';
+    document.getElementById('app').style.display = 'none';
+    document.getElementById('login-btn').disabled = false;
+    document.getElementById('login-btn').textContent = 'Se connecter';
+  }
+});
+
+// ══════════════════════════════════════════
+// CHARGEMENT DES RECETTES (lecture seule)
+// ══════════════════════════════════════════
+async function loadRecettes() {
+  document.getElementById('header-sub').textContent = 'Chargement des recettes…';
+  try {
+    const snap = await get(ref(db, 'recettes'));
+    if (!snap.exists()) {
+      document.getElementById('header-sub').textContent = 'Aucune recette trouvée';
+      document.getElementById('recipes-list').innerHTML =
+        '<div class="loading-state">Aucune recette dans la base.</div>';
+      return;
+    }
+    const data = snap.val();
+    const arr  = Array.isArray(data) ? data : Object.values(data);
+
+    // Filtrer : exclure nulls, ingrédients maison et add-ons
+    allRecettes = arr.filter(r =>
+      r && r.nom && !r.ingredientMaison &&
+      (r.cat || '').toLowerCase().trim() !== 'ingrédient maison'
+    );
+    // Tri catégorie → nom
+    allRecettes.sort((a, b) => {
+      const cc = (a.cat || '').localeCompare(b.cat || '', 'fr');
+      return cc !== 0 ? cc : (a.nom || '').localeCompare(b.nom || '', 'fr');
+    });
+    // Initialiser données éditables par recette
+    allRecettes.forEach(r => {
+      recetteData[r.id] = {
+        desc:   genDescription(r),
+        arabic: traduireArabe(r.nom || '')
+      };
+    });
+    // Tout sélectionner par défaut
+    allRecettes.forEach(r => selectedIds.add(r.id));
+
+    document.getElementById('header-sub').textContent =
+      `${allRecettes.length} recette(s) chargée(s) — 🔒 lecture seule`;
+    document.getElementById('btn-generate').disabled     = false;
+    document.getElementById('btn-generate-top').disabled = false;
+
+    renderCatChips();
+    renderRecipeList();
+    renderPreview();
+  } catch(e) {
+    console.error('Firebase load error:', e);
+    document.getElementById('header-sub').textContent = 'Erreur de chargement';
+    document.getElementById('recipes-list').innerHTML =
+      '<div class="loading-state" style="color:#E24B4A;">Erreur de connexion Firebase. Rechargez la page.</div>';
+  }
+}
+
+// ══════════════════════════════════════════
+// GÉNÉRATEUR DE DESCRIPTIONS
+// ══════════════════════════════════════════
+function genDescription(r) {
+  const nom = r.nom || '';
+  const cat = (r.cat || '').toLowerCase();
+  const ing = (r.ingredients || []).filter(i => i && i.name).slice(0, 3);
+  const ingTxt = formatIngredients(ing);
+  const type   = detectType(cat, nom);
+
+  const modeles = [
+    () => `Notre ${nom} est soigneusement préparé${ingTxt ? ` avec ${ingTxt}` : ''} pour une expérience gustative unique. ${adjPhrase(type)}`,
+    () => `Découvrez ${nom}, une création artisanale${ingTxt ? ` à base de ${ingTxt}` : ''}. ${adjPhrase(type)}`,
+    () => `Un ${type} généreux et savoureux${ingTxt ? `, élaboré avec ${ingTxt}` : ''}. À déguster à tout moment !`,
+    () => `${nom} — ${ingTxt ? `élaboré avec ${ingTxt}` : 'une recette originale'}. ${adjPhrase(type)}`
+  ];
+
+  const num = typeof r.id === 'number' ? r.id : parseInt(String(r.id).replace(/\D/g, '') || '0', 10);
+  return modeles[Math.abs(num) % modeles.length]();
+}
+
+function formatIngredients(ing) {
+  const noms = ing.map(i => i.name.toLowerCase().trim());
+  if (!noms.length) return '';
+  if (noms.length === 1) return noms[0];
+  const last = noms.pop();
+  return noms.join(', ') + ' et ' + last;
+}
+
+function detectType(cat, nom) {
+  const t = (cat + ' ' + nom).toLowerCase();
+  if (t.includes('bubble') || t.includes('boba')) return 'bubble tea';
+  if (t.includes('smoothie'))                      return 'smoothie';
+  if (t.includes('milkshake') || t.includes('shake')) return 'milkshake';
+  if (t.includes('café') || t.includes('coffee'))  return 'café';
+  if (t.includes('jus'))                           return 'jus de fruits';
+  if (t.includes('thé'))                           return 'thé';
+  if (t.includes('frappe') || t.includes('frappé')) return 'frappé';
+  if (t.includes('limonade'))                      return 'limonade';
+  return 'produit artisanal';
+}
+
+function adjPhrase(type) {
+  const map = {
+    'bubble tea':     'Rafraîchissant et plein de saveur, à partager ou à savourer seul.',
+    'smoothie':       'Onctueux et naturellement fruité, pour un moment de fraîcheur.',
+    'milkshake':      'Crémeux et gourmand, le plaisir dans chaque gorgée.',
+    'café':           'Un équilibre parfait entre intensité et douceur.',
+    'jus de fruits':  'Un concentré de fraîcheur et de vitamines.',
+    'thé':            'Un thé délicat, aux arômes subtils et apaisants.',
+    'frappé':         'Glacé et revigorant, idéal pour se rafraîchir.',
+    'limonade':       'Pétillant et désaltérant, parfait en toute saison.'
+  };
+  return map[type] || 'Fait avec soin pour votre plus grand plaisir.';
+}
+
+// ══════════════════════════════════════════
+// TRADUCTION ARABE
+// ══════════════════════════════════════════
+function traduireArabe(nom) {
+  const dict = [
+    ['bubble tea','بابل تي'],['milk tea','ميلك تي'],['milkshake','ميلك شيك'],
+    ['smoothie','سموثي'],['frappe','فرابي'],['frappé','فرابي'],['limonade','ليمونادة'],
+    ['thé vert','شاي أخضر'],['thé noir','شاي أسود'],['thé blanc','شاي أبيض'],
+    ['thé au lait','شاي بالحليب'],['thé','شاي'],
+    ['fruit de la passion','فاكهة الباشيون'],['fruits rouges','فواكه حمراء'],
+    ['noix de coco','جوز الهند'],['passion','باشيون'],
+    ['fraise','فراولة'],['framboise','توت أحمر'],['myrtille','توت أزرق'],
+    ['mangue','مانجو'],['ananas','أناناس'],['banane','موز'],
+    ['citron vert','ليمون أخضر'],['citron','ليمون'],['orange','برتقال'],
+    ['pêche','خوخ'],['cerise','كرز'],['kiwi','كيوي'],
+    ['melon','شمام'],['pastèque','بطيخ'],['coco','جوز هند'],
+    ['abricot','مشمش'],['raisin','عنب'],['pomme','تفاح'],['poire','إجاص'],
+    ['grenade','رمان'],
+    ['chocolat blanc','شوكولاتة بيضاء'],['chocolat noir','شوكولاتة داكنة'],
+    ['chocolat','شوكولاتة'],['vanille','فانيليا'],['caramel','كراميل'],
+    ['matcha','ماتشا'],['taro','تارو'],['café','قهوة'],
+    ['speculoos','سبيكولوس'],['lotus','لوتس'],['oreo','أوريو'],
+    ['pistache','فستق'],['noisette','بندق'],['amande','لوز'],
+    ['noix','جوز'],['cannelle','قرفة'],['gingembre','زنجبيل'],
+    ['miel','عسل'],['rose','ورد'],['jasmin','ياسمين'],
+    ['lavande','خزامى'],['menthe','نعناع'],
+    ['lait amande','حليب اللوز'],['lait coco','حليب جوز الهند'],
+    ['lait','حليب'],['crème','كريمة'],
+    ['brown sugar','سكر بني'],['sucre brun','سكر بني'],['sucre','سكر'],
+    ['perles de tapioca','لؤلؤ التابيوكا'],['perles','لؤلؤ'],
+    ['boba','بوبا'],['tapioca','تابيوكا'],
+    ['glacé','مثلج'],['chaud','ساخن'],['frais','بارد'],
+    ['classique','كلاسيك'],['spécial','خاص'],['royal','رويال'],
+    ['tiger','تايغر'],['signature','سيغنتشر'],['original','أوريجينال'],
+    ['maison','بيتي']
+  ];
+  let result = nom;
+  for (const [fr, ar] of dict) {
+    result = result.replace(new RegExp(`\\b${fr}\\b`, 'gi'), ar);
+  }
+  if (result === nom) result = translitterer(nom);
+  return result;
+}
+
+function translitterer(text) {
+  const map = {
+    'a':'ا','b':'ب','c':'ك','d':'د','e':'','f':'ف','g':'ج','h':'ه','i':'ي',
+    'j':'ج','k':'ك','l':'ل','m':'م','n':'ن','o':'و','p':'ب','q':'ق','r':'ر',
+    's':'س','t':'ت','u':'و','v':'ف','w':'و','x':'كس','y':'ي','z':'ز',
+    ' ':' ', '-':' ', "'": '', '.': '', '!': '', ',': ''
+  };
+  return text.toLowerCase().split('').map(c => map[c] !== undefined ? map[c] : c).join('');
+}
+
+// ══════════════════════════════════════════
+// FILTRES / CATÉGORIES
+// ══════════════════════════════════════════
+function renderCatChips() {
+  const cats = ['all', ...new Set(allRecettes.map(r => r.cat || 'Sans catégorie'))]
+    .sort((a, b) => a === 'all' ? -1 : a.localeCompare(b, 'fr'));
+  document.getElementById('cat-chips').innerHTML = cats.map(c =>
+    `<span class="cat-chip ${c === currentCat ? 'active' : ''}"
+       data-cat="${escAttr(c)}">${c === 'all' ? 'Toutes' : escHTML(c)}</span>`
+  ).join('');
+  // Listener délégué sur les chips
+  document.getElementById('cat-chips').addEventListener('click', e => {
+    const chip = e.target.closest('.cat-chip');
+    if (!chip) return;
+    currentCat = chip.dataset.cat;
+    renderCatChips();
+    renderRecipeList();
+  });
+}
+
+function getFiltered() {
+  const q = (document.getElementById('search-input').value || '').toLowerCase();
+  return allRecettes.filter(r => {
+    if (currentCat !== 'all' && (r.cat || 'Sans catégorie') !== currentCat) return false;
+    if (q && !(r.nom || '').toLowerCase().includes(q) && !(r.cat || '').toLowerCase().includes(q)) return false;
+    return true;
+  });
+}
+
+// ══════════════════════════════════════════
+// LISTE DES RECETTES
+// ══════════════════════════════════════════
+function renderRecipeList() {
+  const filtered = getFiltered();
+  const el = document.getElementById('recipes-list');
+  if (!filtered.length) {
+    el.innerHTML = '<div class="loading-state">Aucune recette trouvée</div>';
+    return;
+  }
+  el.innerHTML = filtered.map(r => {
+    const sel = selectedIds.has(r.id);
+    const d   = recetteData[r.id] || { desc: '', arabic: '' };
+    return `
+      <div class="recipe-item ${sel ? 'selected' : ''}" data-rid="${escAttr(String(r.id))}">
+        <div class="recipe-item-header">
+          <input type="checkbox" class="recipe-check" ${sel ? 'checked' : ''} data-rid="${escAttr(String(r.id))}">
+          <div style="flex:1;min-width:0;">
+            <div class="recipe-name">${escHTML(r.nom || '—')}</div>
+            <div class="recipe-cat">${escHTML(r.cat || 'Sans catégorie')}</div>
+          </div>
+          ${r.prix ? `<span class="recipe-price">${r.prix} €</span>` : ''}
+          <span class="recipe-expand">${sel ? '▲' : '▼'}</span>
+        </div>
+        <div class="recipe-fields">
+          <div class="field-lbl">
+            📝 Description
+            <button class="regen-btn" data-rid="${escAttr(String(r.id))}">↻ Regénérer</button>
+          </div>
+          <textarea class="field-ta desc-ta" rows="3" data-rid="${escAttr(String(r.id))}">${escHTML(d.desc)}</textarea>
+          <div class="field-lbl">🇸🇦 Nom en arabe</div>
+          <textarea class="field-ta arabic-ta" rows="1" dir="rtl" data-rid="${escAttr(String(r.id))}">${escHTML(d.arabic)}</textarea>
+        </div>
+      </div>`;
+  }).join('');
+
+  // ── Délégation d'événements sur la liste ──
+  el.addEventListener('click', handleListClick);
+  el.addEventListener('change', handleListChange);
+  el.addEventListener('input', handleListInput);
+}
+
+function getRid(el) {
+  const node = el.closest('[data-rid]');
+  return node ? node.dataset.rid : null;
+}
+
+function findRecette(ridStr) {
+  return allRecettes.find(r => String(r.id) === ridStr);
+}
+
+function handleListClick(e) {
+  // Case à cocher
+  if (e.target.classList.contains('recipe-check')) {
+    const rid = e.target.dataset.rid;
+    toggleRecette(rid);
+    return;
+  }
+  // En-tête de la recette (toggle sélection/expand)
+  const header = e.target.closest('.recipe-item-header');
+  if (header) {
+    const rid = header.closest('.recipe-item').dataset.rid;
+    toggleRecette(rid);
+    return;
+  }
+  // Bouton "Regénérer"
+  if (e.target.classList.contains('regen-btn')) {
+    const rid = e.target.dataset.rid;
+    const r   = findRecette(rid);
+    if (!r) return;
+    recetteData[r.id].desc = genDescription(r);
+    const ta = document.querySelector(`.desc-ta[data-rid="${CSS.escape(rid)}"]`);
+    if (ta) ta.value = recetteData[r.id].desc;
+    schedulePreview();
+  }
+}
+
+function handleListChange(e) {
+  if (e.target.classList.contains('desc-ta')) {
+    const rid = e.target.dataset.rid;
+    const r   = findRecette(rid);
+    if (r) recetteData[r.id].desc = e.target.value;
+    schedulePreview();
+  }
+  if (e.target.classList.contains('arabic-ta')) {
+    const rid = e.target.dataset.rid;
+    const r   = findRecette(rid);
+    if (r) recetteData[r.id].arabic = e.target.value;
+    schedulePreview();
+  }
+}
+
+function handleListInput(e) {
+  if (e.target.classList.contains('desc-ta') || e.target.classList.contains('arabic-ta')) {
+    schedulePreview();
+  }
+}
+
+function toggleRecette(ridStr) {
+  const r = findRecette(ridStr);
+  if (!r) return;
+  if (selectedIds.has(r.id)) selectedIds.delete(r.id);
+  else                        selectedIds.add(r.id);
+  renderRecipeList();
+  renderPreview();
+}
+
+function selectAll()  { allRecettes.forEach(r => selectedIds.add(r.id));  renderRecipeList(); renderPreview(); }
+function selectNone() { selectedIds.clear();                               renderRecipeList(); renderPreview(); }
+function selectByCat() { getFiltered().forEach(r => selectedIds.add(r.id)); renderRecipeList(); renderPreview(); }
+
+// ══════════════════════════════════════════
+// SYNCHRONISER LES TEXTAREAS → recetteData
+// ══════════════════════════════════════════
+function syncTextareas() {
+  document.querySelectorAll('.desc-ta').forEach(ta => {
+    const r = findRecette(ta.dataset.rid);
+    if (r) recetteData[r.id].desc = ta.value;
+  });
+  document.querySelectorAll('.arabic-ta').forEach(ta => {
+    const r = findRecette(ta.dataset.rid);
+    if (r) recetteData[r.id].arabic = ta.value;
+  });
+}
+
+function schedulePreview() {
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(renderPreview, 350);
+}
+
+// ══════════════════════════════════════════
+// PREVIEW
+// ══════════════════════════════════════════
+function renderPreview() {
+  syncTextareas();
+
+  const showPrix   = document.getElementById('opt-prix').checked;
+  const showPhotos = document.getElementById('opt-photos').checked;
+  const showDesc   = document.getElementById('opt-desc').checked;
+  const showArabic = document.getElementById('opt-arabic').checked;
+  const showCats   = document.getElementById('opt-cats').checked;
+  const title      = document.getElementById('menu-title').value;
+  const tagline    = document.getElementById('menu-tagline').value;
+
+  const selected = allRecettes.filter(r => selectedIds.has(r.id));
+  document.getElementById('sel-count').textContent = `${selected.length} recette(s)`;
+
+  if (!selected.length) {
+    document.getElementById('menu-preview').innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">📋</div>
+        <div class="empty-text">Sélectionnez des recettes pour prévisualiser votre menu</div>
+      </div>`;
+    return;
+  }
+  document.getElementById('menu-preview').innerHTML =
+    buildMenuHTML(selected, { showPrix, showPhotos, showDesc, showArabic, showCats, title, tagline });
+}
+
+// ══════════════════════════════════════════
+// CONSTRUCTION DU HTML DU MENU
+// ══════════════════════════════════════════
+function buildMenuHTML(selected, opts) {
+  const { showPrix, showPhotos, showDesc, showArabic, showCats, title, tagline } = opts;
+  const tc = themeColor;
+  const tl = themeLightColor;
+
+  const renderItem = r => {
+    const d = recetteData[r.id] || { desc: '', arabic: '' };
+    const imgPart = showPhotos
+      ? (r.image
+          ? `<img src="${r.image}" style="width:68px;height:68px;object-fit:cover;border-radius:10px;flex-shrink:0;box-shadow:0 2px 8px rgba(0,0,0,0.1);" crossorigin="anonymous" onerror="this.style.display='none'">`
+          : `<div style="width:68px;height:68px;border-radius:10px;background:${tl};display:flex;align-items:center;justify-content:center;font-size:28px;flex-shrink:0;">🧋</div>`)
+      : '';
+    return `
+      <div style="display:flex;gap:12px;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid #f2f2f0;align-items:flex-start;">
+        ${imgPart}
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:15px;font-weight:700;color:#2C2C2A;line-height:1.3;">${escHTML(r.nom || '—')}</div>
+          ${showArabic && d.arabic ? `<div style="font-size:13px;color:#888780;direction:rtl;text-align:right;margin-top:2px;font-family:'Segoe UI',Arial,sans-serif;">${escHTML(d.arabic)}</div>` : ''}
+          ${showDesc && d.desc     ? `<div style="font-size:11.5px;color:#5F5E5A;margin-top:4px;line-height:1.6;">${escHTML(d.desc)}</div>` : ''}
+        </div>
+        ${showPrix && r.prix ? `<div style="font-size:15px;font-weight:800;color:${tc};white-space:nowrap;padding-left:8px;padding-top:2px;">${escHTML(String(r.prix))}&nbsp;€</div>` : ''}
+      </div>`;
+  };
+
+  let html = `
+    <div style="text-align:center;margin-bottom:28px;padding-bottom:20px;border-bottom:2.5px solid ${tc};">
+      <div style="font-size:44px;line-height:1;">🧋</div>
+      <div style="font-size:30px;font-weight:800;color:${tc};letter-spacing:-1px;margin-top:2px;">Bubblily</div>
+      <div style="font-size:22px;font-weight:700;color:#2C2C2A;margin-top:8px;">${escHTML(title)}</div>
+      ${tagline ? `<div style="font-size:13px;color:#888780;margin-top:6px;font-style:italic;">${escHTML(tagline)}</div>` : ''}
+    </div>`;
+
+  if (showCats) {
+    const cats = {};
+    selected.forEach(r => { const c = r.cat || 'Autres'; (cats[c] = cats[c] || []).push(r); });
+    Object.entries(cats).sort((a, b) => a[0].localeCompare(b[0], 'fr')).forEach(([cat, items]) => {
+      html += `<div style="font-size:15px;font-weight:700;color:${tc};margin:24px 0 10px;padding:6px 12px;background:${tl};border-radius:6px;text-transform:uppercase;letter-spacing:.6px;">✦ ${escHTML(cat)}</div>`;
+      html += items.map(renderItem).join('');
+    });
+  } else {
+    html += selected.map(renderItem).join('');
+  }
+
+  html += `
+    <div style="text-align:center;margin-top:28px;padding-top:14px;border-top:1px solid #f0f0f0;font-size:10.5px;color:#888780;line-height:1.8;">
+      <span style="color:${tc};font-weight:700;">Bubblily</span> • Tous nos produits sont préparés avec soin<br>
+      Fait avec ❤️ • ${new Date().getFullYear()}
+    </div>`;
+
+  return html;
+}
+
+// ══════════════════════════════════════════
+// GÉNÉRATION PDF
+// ══════════════════════════════════════════
+async function generatePDF() {
+  syncTextareas();
+  const selected = allRecettes.filter(r => selectedIds.has(r.id));
+  if (!selected.length) { alert('Veuillez sélectionner au moins une recette.'); return; }
+
+  const showPrix   = document.getElementById('opt-prix').checked;
+  const showPhotos = document.getElementById('opt-photos').checked;
+  const showDesc   = document.getElementById('opt-desc').checked;
+  const showArabic = document.getElementById('opt-arabic').checked;
+  const showCats   = document.getElementById('opt-cats').checked;
+  const title      = document.getElementById('menu-title').value;
+  const tagline    = document.getElementById('menu-tagline').value;
+
+  ['btn-generate', 'btn-generate-top'].forEach(id => {
+    const b = document.getElementById(id);
+    if (b) { b.disabled = true; b.innerHTML = '<span class="spinner"></span>Génération…'; }
+  });
+
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'position:absolute;left:-9999px;top:0;width:794px;background:white;font-family:-apple-system,"Helvetica Neue",Arial,sans-serif;';
+  wrap.innerHTML = `<div style="padding:55px 60px;">` +
+    buildMenuHTML(selected, { showPrix, showPhotos, showDesc, showArabic, showCats, title, tagline }) +
+    `</div>`;
+  document.body.appendChild(wrap);
+
+  const dateStr = new Date().toISOString().slice(0, 10);
+  try {
+    await html2pdf().from(wrap).set({
+      margin:      0,
+      filename:    `bubblily-menu-${dateStr}.pdf`,
+      image:       { type: 'jpeg', quality: 0.95 },
+      html2canvas: { scale: 2, useCORS: true, logging: false, allowTaint: true },
+      jsPDF:       { unit: 'mm', format: 'a4', orientation: 'portrait' },
+      pagebreak:   { mode: ['avoid-all', 'css', 'legacy'] }
+    }).save();
+  } catch(e) {
+    console.error('PDF error:', e);
+    alert('Erreur lors de la génération. Réessayez.');
+  }
+
+  document.body.removeChild(wrap);
+  ['btn-generate', 'btn-generate-top'].forEach(id => {
+    const b = document.getElementById(id);
+    if (b) {
+      b.disabled = false;
+      b.innerHTML = id === 'btn-generate' ? '📄 Générer le menu PDF' : '📄 Générer le PDF';
+    }
+  });
+}
+
+// ══════════════════════════════════════════
+// UTILITAIRES
+// ══════════════════════════════════════════
+function escHTML(s) {
+  return String(s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function escAttr(s) {
+  return String(s).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+</script>
+</body>
+</html>
